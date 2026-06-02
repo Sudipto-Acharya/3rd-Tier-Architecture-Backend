@@ -11,7 +11,7 @@
 
 **REST API for the AWSLearn Platform — A student learning hub for AWS services**
 
-[Live Demo](https://d39mw21ib53xw.cloudfront.net) · [Frontend Repo](https://github.com/Sudipto-Acharya/3rd-Tier-Web-Application-Frontend) · [Portfolio](https://sudipto-acharya.vercel.app)
+[Frontend Repo](https://github.com/Sudipto-Acharya/3rd-Tier-Web-Application-Frontend) · [Portfolio](https://sudipto-acharya.vercel.app)
 
 </div>
 
@@ -342,6 +342,13 @@ backend/
 └── server.js              # Express app entry point
 ```
 
+## 📄 Related Repositories
+
+| Repo | Description |
+|---|---|
+| [Frontend](https://github.com/Sudipto-Acharya/3rd-Tier-Web-Application-Frontend) | React.js + S3 + CloudFront |
+| [Backend](https://github.com/Sudipto-Acharya/3rd-Tier-Architecture-Backend) | Node.js + Express + Docker + PostgreSQL|
+
 ---
 
 ## 👨‍💻 Author
@@ -351,15 +358,6 @@ backend/
 [![GitHub](https://img.shields.io/badge/GitHub-Sudipto--Acharya-24292E?style=flat&logo=github)](https://github.com/Sudipto-Acharya)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Sudipto%20Acharya-0A66C2?style=flat&logo=linkedin)](https://www.linkedin.com/in/sudipto-acharya-8a3027258/)
 [![Portfolio](https://img.shields.io/badge/Portfolio-sudipto--acharya.vercel.app-FF6B35?style=flat&logo=vercel)](https://sudipto-acharya.vercel.app/)
-
----
-
-## 📄 Related Repositories
-
-| Repo | Description |
-|---|---|
-| [Frontend](https://github.com/Sudipto-Acharya/3rd-Tier-Web-Application-Frontend) | React.js + S3 + CloudFront |
-| [Backend](https://github.com/Sudipto-Acharya/3rd-Tier-Architecture-Backend) | This repo |
 
 ---
 
