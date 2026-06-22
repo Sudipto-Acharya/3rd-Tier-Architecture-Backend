@@ -1,0 +1,122 @@
+name: Backend Deployment to AWS EC2 via ECR
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # ── Step 1: Checkout code ────────────────────────────────────────────────
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      # ── Step 2: Configure AWS Credentials ───────────────────────────────────
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      # ── Step 3: Login to ECR Public ─────────────────────────────────────────
+      # Same as Jenkins: aws ecr-public get-login-password | docker login
+      - name: Login to Public ECR
+        run: |
+          echo "=== Login to Public ECR ==="
+          aws ecr-public get-login-password --region us-east-1 | \
+          docker login --username AWS --password-stdin public.ecr.aws
+
+      # ── Step 4: Build Docker Image ───────────────────────────────────────────
+      # Same as Jenkins: docker build -t backend:${BUILD_NUMBER} .
+      # github.run_number = same as Jenkins BUILD_NUMBER
+      - name: Build Docker Image
+        run: |
+          echo "=== Setting Variables ==="
+          ECR_PUBLIC_URI=${{ secrets.ECR_PUBLIC_URI }}
+          IMAGE_TAG=${{ github.run_number }}
+
+          echo "ECR URI : ${ECR_PUBLIC_URI}"
+          echo "Tag     : ${IMAGE_TAG}"
+
+          echo "=== Build Docker Image ==="
+          docker build -t backend:${IMAGE_TAG} .
+
+          echo "=== Tag Image ==="
+          docker tag backend:${IMAGE_TAG} ${ECR_PUBLIC_URI}:${IMAGE_TAG}
+          docker tag backend:${IMAGE_TAG} ${ECR_PUBLIC_URI}:latest
+
+      # ── Step 5: Push to ECR Public ──────────────────────────────────────────
+      # Same as Jenkins: docker push ${ECR_PUBLIC_URI}:latest
+      - name: Push to Public ECR
+        run: |
+          ECR_PUBLIC_URI=${{ secrets.ECR_PUBLIC_URI }}
+          IMAGE_TAG=${{ github.run_number }}
+
+          echo "=== Push to Public ECR ==="
+          docker push ${ECR_PUBLIC_URI}:${IMAGE_TAG}
+          docker push ${ECR_PUBLIC_URI}:latest
+
+          echo "=== Cleanup Local Images ==="
+          docker rmi backend:${IMAGE_TAG} || true
+          docker rmi ${ECR_PUBLIC_URI}:${IMAGE_TAG} || true
+
+          echo "✅ Image pushed to Public ECR successfully!"
+
+      # ── Step 6: SSH into EC2 and Deploy ─────────────────────────────────────
+      # Same as Jenkins: ssh -i ${PEM_KEY} ec2-user@${BACKEND_EC2_IP} << ENDSSH
+      # Uses appleboy/ssh-action instead of manual SSH
+      - name: Deploy to Backend EC2
+        uses: appleboy/ssh-action@v0.1.10
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            echo "=== SSHing into Backend EC2 ==="
+
+            echo "--- Login to Public ECR ---"
+            aws ecr-public get-login-password --region us-east-1 | \
+            docker login --username AWS --password-stdin public.ecr.aws
+
+            echo "--- Pull Latest Image ---"
+            docker pull ${{ secrets.ECR_PUBLIC_URI }}:latest
+
+            echo "--- Stop Old Container ---"
+            docker stop awslearn_backend || true
+            docker rm awslearn_backend || true
+
+            echo "--- Run New Container ---"
+            docker run -d \
+              --name awslearn_backend \
+              --restart unless-stopped \
+              -p 5000:5000 \
+              -e PORT=5000 \
+              -e NODE_ENV=production \
+              -e DATABASE_URL=postgresql://postgres:${{ secrets.DB_PASSWORD }}@${{ secrets.RDS_ENDPOINT }}:5432/awslearn \
+              -e JWT_SECRET=${{ secrets.JWT_SECRET }} \
+              ${{ secrets.ECR_PUBLIC_URI }}:latest
+
+            echo "--- Clean Old Images ---"
+            docker image prune -f
+
+            echo "--- Container Status ---"
+            docker ps | grep awslearn_backend
+
+            echo "✅ Deployment Complete!"
+
+      # ── Step 7: Confirm deployment ───────────────────────────────────────────
+      - name: Pipeline Complete
+        run: |
+          echo "================================================"
+          echo "✅ PIPELINE FINISHED!"
+          echo "================================================"
